@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Gutta Moments — Firestore Security Rules
+// Every read and write from the app goes through Next.js server code using the
+// Firebase Admin SDK, which bypasses these rules. These rules are a second lock:
+// browser clients get no write access at all, and public reads are limited to
+// active catalogue data and live publications.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admin allowlist. Create documents from the Firebase Console only.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Public catalogue: only active documents. Writes only through Admin SDK.
+    match /moments/{id} {
+      allow read: if resource.data.active == true;
+      allow write: if false;
+    }
+
+    match /templates/{id} {
+      allow read: if resource.data.active == true;
+      allow write: if false;
+    }
+
+    match /packages/{id} {
+      allow read: if resource.data.active == true;
+      allow write: if false;
+    }
+
+    // Admin-uploaded HTML source is never readable from a browser.
+    match /templateVersions/{id} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Orders and private payment references: admins only, and the app itself
+    // uses the Admin SDK. Customers never read this collection directly.
+    match /orders/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // A published greeting is readable only while active and not expired.
+    // Its document id is a SHA-256 hash of a 256-bit random token.
+    match /published/{id} {
+      allow read: if resource.data.active == true
+        && resource.data.expiresAt > request.time;
+      allow write: if false;
+    }
+
+    // Private settings, including the QRIS URL and WhatsApp number.
+    match /settings/{id} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

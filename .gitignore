@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+.data
+public/uploads
+*.log
+.vercel
+.DS_Store
+coverage
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
